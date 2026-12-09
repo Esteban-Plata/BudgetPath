@@ -46,14 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.budgetpath.mobile.ui.theme.CardBorder
-import com.budgetpath.mobile.ui.theme.LinkBlue
-import com.budgetpath.mobile.ui.theme.NavyCard
-import com.budgetpath.mobile.ui.theme.PillBackground
-import com.budgetpath.mobile.ui.theme.PillText
-import com.budgetpath.mobile.ui.theme.ProgressFill
-import com.budgetpath.mobile.ui.theme.ProgressTrack
-import com.budgetpath.mobile.ui.theme.ScreenBackground
+import com.budgetpath.mobile.ui.theme.*
 import java.util.Locale
 
 // one transaction (the two colors are for the little icon square)
@@ -63,7 +56,8 @@ data class Transaction(
     val amount: Double,
     val icon: ImageVector,
     val iconColor: Color = Color(0xFF475569),
-    val tileColor: Color = Color(0xFFE8ECF1)
+    val tileColor: Color = Color(0xFFE8ECF1),
+    val category: String = "Other"
 )
 
 @Composable
@@ -114,7 +108,7 @@ fun Dashboard() {
                 total = total,
                 daysLeft = sampleDaysLeft,
                 onAddClick = { showTransaction = true },
-                onEditClick = { showBudgetBox = true }
+                onEditClick = { showBudgetBox = true },
             )
         }
 
@@ -144,7 +138,9 @@ fun Dashboard() {
 
         // one card for each transaction
         items(transactions) { transaction ->
-            TransactionCard(transaction)
+            TransactionCard(
+                transaction,
+                onCardClick = {})
         }
     }
 }
@@ -155,7 +151,7 @@ fun BudgetCard(
     total: Double,
     daysLeft: Int,
     onAddClick: () -> Unit,
-    onEditClick: () -> Unit
+    onEditClick: () -> Unit,
 ) {
     // how much of the budget is left (0.0 to 1.0)
     var percentLeft = (remaining / total).toFloat()
@@ -210,7 +206,24 @@ fun BudgetCard(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-
+        Row {
+            Text(
+                text = "Period Ends:",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "November 15, 2026",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        Spacer (modifier = Modifier.height(20.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -221,7 +234,7 @@ fun BudgetCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // progress bar: gray is the base. cyan tracks usage
+        // progress bar: gray is the base. cyan tracks remaining
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -286,12 +299,37 @@ fun PillButton(text: String, icon: ImageVector, onClick: () -> Unit) {
         )
     }
 }
-
 @Composable
-fun TransactionCard(transaction: Transaction) {
+fun TransactionCard(
+    transaction: Transaction,
+    onCardClick: () -> Unit) {
     val amountText = String.format(Locale.US, "%.2f", transaction.amount)
 
+    // start with the default colors, then change them if the category matches
+    var iconColor = transaction.iconColor
+    var tileColor = transaction.tileColor
+
+    when (transaction.category) {
+        "Bills" -> {
+            iconColor = BillsIcon
+            tileColor = BillsSquare
+        }
+        "Shopping" -> {
+            iconColor = ShoppingIcon
+            tileColor = ShoppingColor
+        }
+        "Food" -> {
+            iconColor = FoodIcon
+            tileColor = FoodColor
+        }
+        "Gas" -> {
+            iconColor = GasIcon
+            tileColor = GasColor
+        }
+    }
+
     Card(
+        onClick = onCardClick,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
@@ -310,13 +348,13 @@ fun TransactionCard(transaction: Transaction) {
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(transaction.tileColor),
+                    .background(tileColor),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     transaction.icon,
                     contentDescription = null,
-                    tint = transaction.iconColor
+                    tint = iconColor
                 )
             }
 

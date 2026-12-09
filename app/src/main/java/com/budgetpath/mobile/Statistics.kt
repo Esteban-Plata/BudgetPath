@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.MoneyOff
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Storefront
@@ -183,7 +184,7 @@ fun Statistics() {
 
         // empty space at the bottom so the list can always be scrolled
         item {
-            Spacer(modifier = Modifier.fillParentMaxHeight(0.5f))
+            Spacer(modifier = Modifier.fillParentMaxHeight(0f))
         }
     }
 }
@@ -246,7 +247,7 @@ fun SavingsCard(savingsText: String) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.TrendingUp,
+                imageVector = Icons.AutoMirrored.Outlined.TrendingUp,
                 contentDescription = null,
                 tint = StatTeal,
                 modifier = Modifier.size(32.dp)
@@ -276,7 +277,7 @@ fun MetricRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 30.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // icon on the left (only some rows have one)

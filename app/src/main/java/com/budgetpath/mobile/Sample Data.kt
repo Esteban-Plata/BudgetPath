@@ -10,9 +10,9 @@ import androidx.compose.ui.graphics.Color
 // Transaction is defined in Dashboard.kt (name, date, amount, icon, iconColor, tileColor)
 
 val sampleTransactions = listOf(
-    Transaction("Sephora", "Today, 2:14 PM", 42.50, Icons.Outlined.ShoppingBag, Color(0xFFF59E0B), Color(0xFFFFF4DC)),
-    Transaction("Panda Express", "Tuesday, 3:45 PM", 12.76, Icons.Outlined.Restaurant, Color(0xFFE11D48), Color(0xFFFFE4E9)),
-    Transaction("Chevron", "Monday, 5:14 PM", 12.76, Icons.Outlined.LocalGasStation, Color(0xFF1565C0), Color(0xFFE3EEFB))
+    Transaction("Sephora", "October 29, 2026 2:14 PM", 42.50, Icons.Outlined.ShoppingBag, Color(0xFFF59E0B), Color(0xFFFFF4DC)),
+    Transaction("Panda Express", "October 28, 2026 2:14 AM", 12.76, Icons.Outlined.Restaurant, Color(0xFFE11D48), Color(0xFFFFE4E9)),
+    Transaction("Chevron", "October 27, 2026 5:14 PM", 12.76, Icons.Outlined.LocalGasStation, Color(0xFF1565C0), Color(0xFFE3EEFB))
 )
 
 const val sampleRemaining = 209.95

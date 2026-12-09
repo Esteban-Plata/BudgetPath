@@ -23,8 +23,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key.Companion.Calendar
 import androidx.compose.ui.tooling.preview.Preview
+import java.util.Date
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 // Category Dropdown Options
 val categories = listOf("Bills", "Food", "Gas", "Shopping")
@@ -39,7 +45,7 @@ fun getIcon(category: String): ImageVector {
     }
 }
 
-//Composable start
+//main func start
 @Composable
 fun NewTransactionDialog(
     onCancel: () -> Unit,
@@ -47,9 +53,10 @@ fun NewTransactionDialog(
 ) {
     var name by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Bills") }
+    var category by remember { mutableStateOf("") }
     var merchant by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    var date by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onCancel,
@@ -102,6 +109,13 @@ fun NewTransactionDialog(
                     placeholder = { Text("Merchant name") },
                     modifier = Modifier.fillMaxWidth()
                 )
+
+               /* Text("Date of Transaction")
+                DatePicker(
+                    value = LocalDate,
+                    onValueChange = {date = it},
+                    placeholder = ""
+                )*/
             }
         },
         confirmButton = {
@@ -129,7 +143,7 @@ fun NewTransactionDialog(
         }
     )
 }
-//Composable end
+//main function end
 
 // Preview
 @Preview(showBackground = true)

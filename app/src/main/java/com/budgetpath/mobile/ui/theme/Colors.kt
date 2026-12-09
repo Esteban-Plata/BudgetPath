@@ -13,3 +13,17 @@ val CardBorder = Color(0xFFE3E8F0)
 val BottomBarBackground = Color(0xFFF3EDF7)
 val BottomBarIndicator = Color(0xFFE8DEF8)
 val NavText = Color(0x00000000)
+
+// Transaction Category Colors
+val BillsSquare = Color(0xFFd3f4d3)
+val BillsIcon = Color(0xFF4c7c24)
+
+val ShoppingColor = Color(0xFFfff4dc)
+val ShoppingIcon = Color(0xFFf6a419)
+
+val FoodColor = Color(0xFFffe7e7)
+val FoodIcon = Color(0xFFe11d48)
+
+val GasColor = Color(0xFFe3eefb)
+val GasIcon = Color(0xFF206cc3)
+

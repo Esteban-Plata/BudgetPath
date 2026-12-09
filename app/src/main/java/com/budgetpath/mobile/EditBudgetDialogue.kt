@@ -62,7 +62,7 @@ fun EditBudget(
         }
     )
 }
-//Composable end
+//Dialogue end
 
 // Preview
 @Preview(showBackground = true)
