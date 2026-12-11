@@ -16,6 +16,7 @@ class AuthApi {
     data class Result(
         val status: Int,
         val username: String? = null,
+        val email: String? = null,
         val error: String? = null
     ) {
         val successful: Boolean
@@ -26,16 +27,16 @@ class AuthApi {
         return sendRequest("GET", "/api/auth/me")
     }
 
-    fun login(username: String, password: String): Result {
+    fun login(email: String, password: String): Result {
         val data = JSONObject()
-        data.put("username", username)
+        data.put("email", email)
         data.put("password", password)
         return sendRequest("POST", "/api/auth/login", data)
     }
 
-    fun register(username: String, password: String, confirmation: String): Result {
+    fun register(email: String, password: String, confirmation: String): Result {
         val data = JSONObject()
-        data.put("username", username)
+        data.put("email", email)
         data.put("password", password)
         data.put("confirmPassword", confirmation)
         return sendRequest("POST", "/api/auth/register", data)
@@ -43,6 +44,23 @@ class AuthApi {
 
     fun logout(): Result {
         return sendRequest("POST", "/api/auth/logout")
+    }
+
+    fun changeUsername(newUsername: String): Result {
+        val data = JSONObject()
+        data.put("username", newUsername)
+        return sendRequest("PUT", "/api/auth/username", data)
+    }
+
+    fun changeEmail(newEmail: String, password: String): Result {
+        val data = JSONObject()
+        data.put("email", newEmail)
+        data.put("password", password)
+        return sendRequest("PUT", "/api/auth/email", data)
+    }
+
+    fun deleteAccount(): Result {
+        return sendRequest("DELETE", "/api/auth/account")
     }
 
     private fun sendRequest(
@@ -84,8 +102,8 @@ class AuthApi {
                 cookieManager.flush()
             }
 
-            // Logout succeeds with HTTP 204, which has no JSON body.
-            if (path == "/api/auth/logout" && status in 200..299) {
+            // Logout and delete account succeed with HTTP 204, which has no JSON body.
+            if (status == 204) {
                 cookieManager.setCookie(
                     baseUrl,
                     "budgetpath_js.sid=; Max-Age=0; Path=/"
@@ -111,9 +129,11 @@ class AuthApi {
             }
 
             if (status in 200..299) {
-                val name = json.optJSONObject("user")?.optString("username")
+                val user = json.optJSONObject("user")
+                val name = user?.optString("username")
+                val mail = user?.optString("email")
                 if (!name.isNullOrEmpty()) {
-                    return Result(status, username = name)
+                    return Result(status, username = name, email = mail)
                 }
                 return Result(502, error = "Server did not return a username.")
             }
@@ -132,4 +152,7 @@ class AuthApi {
             connection?.disconnect()
         }
     }
+
 }
+
+

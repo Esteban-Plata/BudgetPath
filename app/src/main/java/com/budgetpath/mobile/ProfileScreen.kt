@@ -1,5 +1,8 @@
 package com.budgetpath.mobile
 
+import com.budgetpath.mobile.ui.theme.MenuIcon
+import com.budgetpath.mobile.ui.theme.CardBackground
+import com.budgetpath.mobile.ui.theme.ScreenBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,12 +52,13 @@ fun ProfileHome(
     onBack: () -> Unit = {},
     onProfile: () -> Unit = {},
     onSecurity: () -> Unit = {},
-    onPersonalData: () -> Unit = {}
+    onPersonalData: () -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFAFAFA))
+            .background(ScreenBackground)
             .statusBarsPadding()
     ) {
         // Back arrow
@@ -103,6 +108,29 @@ fun ProfileHome(
             ProfileMenuCard(Icons.Outlined.Lock, "Security", onSecurity)
             ProfileMenuCard(Icons.Outlined.Folder, "Personal Data", onPersonalData)
         }
+
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Card(
+            onClick = onLogout,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = CardBackground),
+            border = BorderStroke(1.dp, CardBorder)
+        ) {
+            Text(
+                text = "LOG OUT",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 20.dp)
+            )
+        }
     }
 }
 
@@ -119,7 +147,7 @@ fun ProfileMenuCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
         border = BorderStroke(1.dp, CardBorder)
     ) {
         Row(
@@ -131,7 +159,7 @@ fun ProfileMenuCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = AccentPurple,
+                tint = MenuIcon,
                 modifier = Modifier.size(28.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))

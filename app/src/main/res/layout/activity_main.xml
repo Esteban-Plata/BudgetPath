@@ -79,13 +79,13 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:labelFor="@id/usernameInput"
+                    android:labelFor="@id/emailInput"
                     android:text="@string/username"
                     android:textColor="@color/text_dark"
                     android:textSize="16sp" />
 
                 <EditText
-                    android:id="@+id/usernameInput"
+                    android:id="@+id/emailInput"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
                     android:layout_marginTop="8dp"

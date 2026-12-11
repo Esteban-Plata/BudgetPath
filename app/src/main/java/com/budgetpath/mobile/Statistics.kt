@@ -1,5 +1,7 @@
 package com.budgetpath.mobile
 
+import com.budgetpath.mobile.ui.theme.TextPrimary
+import com.budgetpath.mobile.ui.theme.CardBackground
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -149,7 +151,7 @@ fun Statistics() {
                     value = sampleTimesOverBudget.toString(),
                     valueColor = StatRed,
                     icon = Icons.Outlined.MoneyOff,
-                    iconColor = Color.Black
+                    iconColor = TextPrimary
                 )
             }
         }
@@ -263,7 +265,7 @@ fun MetricRow(
     value: String,
     valueColor: Color,
     icon: ImageVector? = null,
-    iconColor: Color = Color.Black,
+    iconColor: Color = TextPrimary,
     valueIcon: ImageVector? = null
 ) {
     Card(
@@ -271,7 +273,7 @@ fun MetricRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
         border = BorderStroke(1.dp, CardBorder)
     ) {
         Row(

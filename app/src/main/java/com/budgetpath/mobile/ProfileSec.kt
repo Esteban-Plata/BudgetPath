@@ -1,5 +1,9 @@
 package com.budgetpath.mobile
 
+import com.budgetpath.mobile.ui.theme.ToggleOn
+import com.budgetpath.mobile.ui.theme.TextPrimary
+import com.budgetpath.mobile.ui.theme.CardBackground
+import com.budgetpath.mobile.ui.theme.ScreenBackground
 import android.widget.ToggleButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -57,7 +61,7 @@ fun ProfileSecurity(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFAFAFA))
+            .background(ScreenBackground)
             .statusBarsPadding()
             .padding(bottom = 16.dp)
     ) {
@@ -82,7 +86,7 @@ fun ProfileSecurity(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 56.dp),
-                color = Color.Black
+                color = TextPrimary
             )
         }
 
@@ -103,7 +107,7 @@ fun ProfileSecurity(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = CardBackground),
             border = BorderStroke(1.dp, CardBorder)
         ) {
             Row(
@@ -147,7 +151,7 @@ fun SecCards(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
         border = BorderStroke(1.dp, CardBorder)
     ) {
         Row(
@@ -167,7 +171,7 @@ fun SecCards(
                 text = value.ifEmpty { placeholder },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (value.isEmpty()) Color.Gray else Color.Black,
+                color = if (value.isEmpty()) Color.Gray else TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 160.dp)
@@ -194,7 +198,7 @@ fun Toggle(
             imageVector = if (checked) Icons.Default.ToggleOn else Icons.Default.ToggleOff,
             contentDescription = "Toggle two-factor authentication",
             modifier = Modifier.size(90.dp),
-            tint = if (checked) Color(0xFF232270) else Color.Gray
+            tint = if (checked) ToggleOn else Color.Gray
         )
     }
 }

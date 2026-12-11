@@ -128,7 +128,8 @@ fun NewTransactionDialog(
                         name = if (merchant.isNotBlank()) merchant else name,
                         date = "Today",
                         amount = amountNumber,
-                        icon = getIcon(category)
+                        icon = getIcon(category),
+                        category = category
                     )
                     onCreate(newTransaction)
                 }

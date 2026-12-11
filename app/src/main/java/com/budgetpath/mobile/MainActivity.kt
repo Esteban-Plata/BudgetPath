@@ -3,18 +3,26 @@ package com.budgetpath.mobile
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.res.Configuration
 import android.os.Bundle
+import android.text.InputType
+import android.util.Patterns
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import com.example.budgetpath.R
+import com.budgetpath.mobile.ui.theme.BudgetPathTheme
 
-// ComponentActivity (instead of Activity) is needed so Compose can run inside this screen
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var api: AuthApi
@@ -25,7 +33,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var authSwitch: View
     private lateinit var confirmGroup: View
     private lateinit var accountContent: View
-    private lateinit var usernameInput: EditText
+    private lateinit var emailInput: EditText
     private lateinit var passwordInput: EditText
     private lateinit var confirmInput: EditText
     private lateinit var submitButton: Button
@@ -36,6 +44,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var dashboardView: ComposeView
     private var registerMode = false
     private var busy = false
+
+    //Compose watches, profile screen updates when it changes
+    private var currentUsername by mutableStateOf("")
+    private var currentEmail by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +60,7 @@ class MainActivity : ComponentActivity() {
         authSwitch = findViewById(R.id.authSwitch)
         confirmGroup = findViewById(R.id.confirmGroup)
         accountContent = findViewById(R.id.accountContent)
-        usernameInput = findViewById(R.id.usernameInput)
+        emailInput = findViewById(R.id.emailInput)
         passwordInput = findViewById(R.id.passwordInput)
         confirmInput = findViewById(R.id.confirmInput)
         submitButton = findViewById(R.id.submitButton)
@@ -57,12 +69,33 @@ class MainActivity : ComponentActivity() {
         signedInText = findViewById(R.id.signedInText)
         logoutButton = findViewById(R.id.logoutButton)
 
+
+        emailInput.hint = "Email"
+        emailInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+
         // the dashboard sits on top of the login screen and is only shown when signed in
         dashboardView = ComposeView(this)
-        dashboardView.setBackgroundColor(0xFFFAFAFA.toInt())
+
+        // match the phone's light/dark setting behind the dashboard
+        val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
+            dashboardView.setBackgroundColor(0xFF121212.toInt())
+        } else {
+            dashboardView.setBackgroundColor(0xFFFAFAFA.toInt())
+        }
         dashboardView.visibility = View.GONE
         dashboardView.setContent {
-            Navigation(onLogout = { logout() })
+            //pass the username and callbacks into Navigation
+            BudgetPathTheme {
+                Navigation(
+                    username = currentUsername,
+                    email = currentEmail,
+                    onUsernameChange = { newName -> changeUsername(newName) },
+                    onEmailChange = { newEmail, password -> changeEmail(newEmail, password) },
+                    onDeleteAccount = { deleteAccount() },
+                    onLogout = { logout() }
+                )
+            }
         }
         addContentView(
             dashboardView,
@@ -75,7 +108,7 @@ class MainActivity : ComponentActivity() {
         submitButton.setOnClickListener { submitCredentials() }
         switchButton.setOnClickListener {
             if (!busy) {
-                usernameInput.text.clear()
+                emailInput.text.clear()
                 passwordInput.text.clear()
                 confirmInput.text.clear()
                 showForm(!registerMode)
@@ -114,7 +147,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     if (result.successful && result.username != null) {
-                        showAccount(result.username)
+                        showAccount(result.username, result.email ?: "")
                     } else {
                         showForm(false)
                         if (result.status != 401 && result.error != null) {
@@ -127,6 +160,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showForm(register: Boolean) {
+        currentUsername = ""                 // Clears on sign-out
+        currentEmail = ""
         registerMode = register
 
         checkingText.visibility = View.GONE
@@ -154,18 +189,23 @@ class MainActivity : ComponentActivity() {
     private fun submitCredentials() {
         if (busy) return
 
-        val name = usernameInput.text.toString().trim()
+        val email = emailInput.text.toString().trim()
         val password = passwordInput.text.toString()
         val confirmation = confirmInput.text.toString()
 
-        if (name.isEmpty() || password.isEmpty() ||
+        if (email.isEmpty() || password.isEmpty() ||
             (registerMode && confirmation.isEmpty())) {
             showError("All fields are required.")
             return
         }
 
-        if (name.length > 100 || password.length > 100) {
-            showError("Username or password is too long.")
+        if (email.length > 254 || password.length > 100) {
+            showError("Email or password is too long.")
+            return
+        }
+
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            showError("Enter a valid email address.")
             return
         }
 
@@ -180,20 +220,20 @@ class MainActivity : ComponentActivity() {
 
         Thread {
             val result = if (isRegistering) {
-                api.register(name, password, confirmation)
+                api.register(email, password, confirmation)
             } else {
-                api.login(name, password)
+                api.login(email, password)
             }
 
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     setBusy(false)
                     if (result.successful && result.username != null) {
-                        usernameInput.text.clear()
+                        emailInput.text.clear()
                         passwordInput.text.clear()
                         confirmInput.text.clear()
                         hideKeyboard()
-                        showAccount(result.username)
+                        showAccount(result.username, result.email ?: "")
                     } else {
                         showError(result.error ?: "Authentication failed.")
                     }
@@ -203,7 +243,9 @@ class MainActivity : ComponentActivity() {
     }
 
     // signed in: hide the login screen and show the dashboard
-    private fun showAccount(name: String) {
+    private fun showAccount(name: String, email: String) {
+        currentUsername = name               //Hands name to screens
+        currentEmail = email
         screenTitle.text = "Account"
         checkingText.visibility = View.GONE
         authForm.visibility = View.GONE
@@ -212,6 +254,87 @@ class MainActivity : ComponentActivity() {
         errorText.visibility = View.GONE
         signedInText.text = "Signed in as $name."
         dashboardView.visibility = View.VISIBLE
+    }
+
+    // Change Username
+    private fun changeUsername(newName: String) {
+        if (busy) return
+        setBusy(true)
+
+        Thread {
+            val result = api.changeUsername(newName)
+
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    setBusy(false)
+                    if (result.successful && result.username != null) {
+                        currentUsername = result.username
+                        signedInText.text = "Signed in as ${result.username}."
+                    } else {
+                        Toast.makeText(
+                            this,
+                            result.error ?: "Could not change username.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    // Change email (the server checks the password again)
+    private fun changeEmail(newEmail: String, password: String) {
+        if (busy) return
+
+        if (!Patterns.EMAIL_ADDRESS.matcher(newEmail).matches()) {
+            Toast.makeText(this, "Enter a valid email address.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        setBusy(true)
+
+        Thread {
+            val result = api.changeEmail(newEmail, password)
+
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    setBusy(false)
+                    if (result.successful && result.email != null) {
+                        currentEmail = result.email
+                    } else {
+                        Toast.makeText(
+                            this,
+                            result.error ?: "Could not change email.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun deleteAccount() {
+        if (busy) return
+        setBusy(true)
+
+        Thread {
+            val result = api.deleteAccount()
+
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    setBusy(false)
+                    if (result.successful) {
+                        showForm(false)
+                    } else {
+                        Toast.makeText(
+                            this,
+                            result.error ?: "Could not delete account.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun logout() {
