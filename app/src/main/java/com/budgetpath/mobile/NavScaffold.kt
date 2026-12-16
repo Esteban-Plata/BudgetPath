@@ -1,3 +1,4 @@
+
 package com.budgetpath.mobile
 
 import androidx.compose.animation.EnterTransition
@@ -20,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,7 +32,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.budgetpath.mobile.ui.theme.*
 
-// Each screen gets a name / "route"
+// Routes
 private const val HOME = "home"
 private const val TRANSACTIONS = "transactions"
 private const val ACCOUNTS = "accounts"
@@ -41,10 +41,14 @@ private const val PROFILE = "profile"
 private const val SETTINGS = "settings"
 private const val PROFILE_SETTINGS = "profile_settings"
 private const val SECURITY = "security"
-private const val PERSONAL_DATA = "personal_data"
 
-// pages slide in from the right
-private val detailRoutes = listOf(SETTINGS, PROFILE, PROFILE_SETTINGS, SECURITY, PERSONAL_DATA)
+// Detail pages slide in from the right
+private val detailRoutes = listOf(
+    SETTINGS,
+    PROFILE,
+    PROFILE_SETTINGS,
+    SECURITY
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,79 +60,104 @@ fun Navigation(
     onDeleteAccount: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
-
-    // The navController is what moves between screens
     val navController = rememberNavController()
 
-    // Screen displayed now
+    // Keep transactions when changing tabs
+    val transactions = remember {
+        mutableStateListOf<Transaction>().apply {
+            addAll(sampleTransactions)
+        }
+    }
+
+    // Track spending
+    var spent by remember {
+        mutableDoubleStateOf(sampleTotal - sampleRemaining)
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    // Bottom bar tabs: the name shown, and the route it opens
-    val tabNames = listOf("Home", "Transactions", "Accounts", "Statistics")
-    val tabRoutes = listOf(HOME, TRANSACTIONS, ACCOUNTS, STATISTICS)
+    // Bottom navigation tabs
+    val tabNames = listOf(
+        "Home",
+        "Transactions",
+        "Accounts",
+        "Statistics"
+    )
 
-    // Header button functionality
+    val tabRoutes = listOf(
+        HOME,
+        TRANSACTIONS,
+        ACCOUNTS,
+        STATISTICS
+    )
+
+    // Open Settings
     val openSettings: () -> Unit = {
-        navController.navigate(SETTINGS) { launchSingleTop = true }
+        navController.navigate(SETTINGS) {
+            launchSingleTop = true
+        }
     }
+
+    // Open Profile
     val openProfile: () -> Unit = {
-        navController.navigate(PROFILE) { launchSingleTop = true }
+        navController.navigate(PROFILE) {
+            launchSingleTop = true
+        }
     }
 
     Scaffold(
         containerColor = ScreenBackground,
 
         bottomBar = {
-            NavigationBar(containerColor = BottomBarBackground) {
-                tabNames.forEachIndexed { tabNumber, tabName ->
+            NavigationBar(
+                containerColor = BottomBarBackground
+            ) {
+                tabNames.forEachIndexed { index, name ->
 
-                    // Pick the icon for each tab
-                    val tabIcon = if (tabNumber == 0) {
-                        Icons.Outlined.Home
-                    } else if (tabNumber == 1) {
-                        Icons.Outlined.AttachMoney
-                    } else if (tabNumber == 2) {
-                        Icons.Outlined.Storage
-                    } else {
-                        Icons.AutoMirrored.Outlined.TrendingUp
+                    val tabIcon = when (index) {
+                        0 -> Icons.Outlined.Home
+                        1 -> Icons.Outlined.AttachMoney
+                        2 -> Icons.Outlined.Storage
+                        else -> Icons.AutoMirrored.Outlined.TrendingUp
                     }
 
                     NavigationBarItem(
-                        // highlighted when this tab's page is the one showing
-                        selected = currentRoute == tabRoutes[tabNumber],
-                        onClick = {
-                            val route = tabRoutes[tabNumber]
+                        selected = currentRoute == tabRoutes[index],
 
-                            // do nothing if you are already on this page
+                        onClick = {
+                            val route = tabRoutes[index]
+
                             if (currentRoute != route) {
                                 if (route == HOME) {
-                                    // go back to Home, closing any pages on top of it
                                     navController.popBackStack(HOME, false)
                                 } else {
                                     navController.navigate(route) {
-                                        // closes Settings/Profile pages and other tabs first
                                         popUpTo(HOME)
                                         launchSingleTop = true
                                     }
                                 }
                             }
                         },
+
                         icon = {
                             Icon(
                                 imageVector = tabIcon,
-                                contentDescription = tabName
+                                contentDescription = name
                             )
                         },
+
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = BottomBarIndicator
                         ),
-                        label = { Text(tabName) }
+
+                        label = {
+                            Text(name)
+                        }
                     )
                 }
             }
         }
-
     ) { innerPadding ->
 
         Surface(
@@ -138,20 +167,21 @@ fun Navigation(
                 .consumeWindowInsets(innerPadding),
             color = ScreenBackground
         ) {
-            // NavHost shows the screen that matches the current route
+
             NavHost(
                 navController = navController,
                 startDestination = HOME,
 
-                // Opening a page: detail pages slide in, main pages fade in
                 enterTransition = {
                     if (targetState.destination.route in detailRoutes) {
-                        slideInHorizontally(tween(300)) { fullWidth -> fullWidth }
+                        slideInHorizontally(tween(300)) { width ->
+                            width
+                        }
                     } else {
                         fadeIn(tween(200))
                     }
                 },
-                // The page underneath stays still while a detail page slides over it
+
                 exitTransition = {
                     if (targetState.destination.route in detailRoutes) {
                         ExitTransition.None
@@ -159,7 +189,7 @@ fun Navigation(
                         fadeOut(tween(200))
                     }
                 },
-                // Going back: the page underneath was never moved
+
                 popEnterTransition = {
                     if (initialState.destination.route in detailRoutes) {
                         EnterTransition.None
@@ -167,63 +197,101 @@ fun Navigation(
                         fadeIn(tween(200))
                     }
                 },
-                // Going back: detail pages slide out to the right
+
                 popExitTransition = {
                     if (initialState.destination.route in detailRoutes) {
-                        slideOutHorizontally(tween(300)) { fullWidth -> fullWidth }
+                        slideOutHorizontally(tween(300)) { width ->
+                            width
+                        }
                     } else {
                         fadeOut(tween(200))
                     }
                 }
+
             ) {
-                // Main Pages
+
+                // Home
                 composable(HOME) {
-                    MainPage(onSettings = openSettings, onProfile = openProfile) {
-                        Dashboard()
-                    }
-                }
-
-                composable(TRANSACTIONS) {
-                    MainPage(onSettings = openSettings, onProfile = openProfile) {
-                        PlaceholderScreen("Transactions")
-                    }
-                }
-
-                composable(ACCOUNTS) {
-                    MainPage(onSettings = openSettings, onProfile = openProfile) {
-                        PlaceholderScreen("Accounts")
-                    }
-                }
-
-                composable(STATISTICS) {
-                    MainPage(onSettings = openSettings, onProfile = openProfile) {
-                        Statistics()
-                    }
-                }
-
-                // Secondary pages
-                composable(SETTINGS) {
-                    DetailPage {
-                        SettingsScreen(
-                            onBack = { navController.popBackStack() }
+                    MainPage(
+                        onSettings = openSettings,
+                        onProfile = openProfile
+                    ) {
+                        Dashboard(
+                            transactions = transactions,
+                            spent = spent,
+                            onSpentChange = { newSpent ->
+                                spent = newSpent
+                            }
                         )
                     }
                 }
 
+                // Transactions
+                composable(TRANSACTIONS) {
+                    MainPage(
+                        onSettings = openSettings,
+                        onProfile = openProfile
+                    ) {
+                        PlaceholderScreen("Transactions")
+                    }
+                }
+
+                // Accounts
+                composable(ACCOUNTS) {
+                    MainPage(
+                        onSettings = openSettings,
+                        onProfile = openProfile
+                    ) {
+                        PlaceholderScreen("Accounts")
+                    }
+                }
+
+                // Statistics
+                composable(STATISTICS) {
+                    MainPage(
+                        onSettings = openSettings,
+                        onProfile = openProfile
+                    ) {
+                        Statistics()
+                    }
+                }
+
+                // Settings
+                composable(SETTINGS) {
+                    DetailPage {
+                        SettingsScreen(
+                            onBack = {
+                                navController.popBackStack()
+                            },
+                            onLogout = {
+                                // MainActivity handles logout
+                                onLogout()
+                            }
+                        )
+                    }
+                }
+
+                // Profile
                 composable(PROFILE) {
                     DetailPage {
                         ProfileHome(
                             name = username.ifEmpty { "[Name]" },
                             email = email.ifEmpty { "Email" },
                             onLogout = onLogout,
-                            onBack = { navController.popBackStack() },
-                            onProfile = { navController.navigate(PROFILE_SETTINGS) },
-                            onSecurity = { navController.navigate(SECURITY) },
-                            onPersonalData = { navController.navigate(PERSONAL_DATA) }
+                            onBack = {
+                                navController.popBackStack()
+                            },
+                            onProfile = {
+                                navController.navigate(PROFILE_SETTINGS)
+                            },
+                            onSecurity = {
+                                navController.navigate(SECURITY)
+                            }
                         )
                     }
                 }
 
+                // Profile settings
                 composable(PROFILE_SETTINGS) {
                     DetailPage {
                         ProfileSettings(
@@ -231,23 +299,22 @@ fun Navigation(
                             email = email,
                             onUsernameChange = onUsernameChange,
                             onEmailChange = onEmailChange,
-                            onBack = { navController.popBackStack() },
+                            onBack = {
+                                navController.popBackStack()
+                            },
                             onDeleteAccount = onDeleteAccount
                         )
                     }
                 }
 
+                // Security
                 composable(SECURITY) {
                     DetailPage {
                         ProfileSecurity(
-                            onBack = { navController.popBackStack() }
+                            onBack = {
+                                navController.popBackStack()
+                            }
                         )
-                    }
-                }
-
-                composable(PERSONAL_DATA) {
-                    DetailPage {
-                        PlaceholderScreen("Personal Data")
                     }
                 }
             }
@@ -255,10 +322,13 @@ fun Navigation(
     }
 }
 
-// The header with the settings and profile buttons
+// Header
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainTopBar(onSettings: () -> Unit, onProfile: () -> Unit) {
+private fun MainTopBar(
+    onSettings: () -> Unit,
+    onProfile: () -> Unit
+) {
     CenterAlignedTopAppBar(
         title = {
             Text(
@@ -268,7 +338,7 @@ private fun MainTopBar(onSettings: () -> Unit, onProfile: () -> Unit) {
                 fontSize = 35.sp
             )
         },
-        // Settings button on the left
+
         navigationIcon = {
             IconButton(onClick = onSettings) {
                 Icon(
@@ -278,7 +348,7 @@ private fun MainTopBar(onSettings: () -> Unit, onProfile: () -> Unit) {
                 )
             }
         },
-        // Profile button on the right
+
         actions = {
             IconButton(onClick = onProfile) {
                 Icon(
@@ -288,6 +358,7 @@ private fun MainTopBar(onSettings: () -> Unit, onProfile: () -> Unit) {
                 )
             }
         },
+
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ScreenBackground,
             titleContentColor = MaterialTheme.colorScheme.onBackground,
@@ -297,6 +368,7 @@ private fun MainTopBar(onSettings: () -> Unit, onProfile: () -> Unit) {
     )
 }
 
+// Main page layout
 @Composable
 private fun MainPage(
     onSettings: () -> Unit,
@@ -308,16 +380,24 @@ private fun MainPage(
             .fillMaxSize()
             .background(ScreenBackground)
     ) {
-        MainTopBar(onSettings = onSettings, onProfile = onProfile)
-        Box(modifier = Modifier.weight(1f)) {
+        MainTopBar(
+            onSettings = onSettings,
+            onProfile = onProfile
+        )
+
+        Box(
+            modifier = Modifier.weight(1f)
+        ) {
             content()
         }
     }
 }
 
-
+// Detail page layout
 @Composable
-private fun DetailPage(content: @Composable () -> Unit) {
+private fun DetailPage(
+    content: @Composable () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -327,7 +407,7 @@ private fun DetailPage(content: @Composable () -> Unit) {
     }
 }
 
-// A simple screen that just shows a title, for screens not built yet
+// Placeholder pages
 @Composable
 fun PlaceholderScreen(title: String) {
     Box(
@@ -338,6 +418,7 @@ fun PlaceholderScreen(title: String) {
     }
 }
 
+// Preview
 @Preview(showBackground = true)
 @Composable
 fun NavigationPreview() {

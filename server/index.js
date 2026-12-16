@@ -11,7 +11,7 @@ if (!process.env.SESSION_SECRET) {
     throw new Error('SESSION_SECRET is missing');
 }
 
-// Sessions saved in the database so you stay logged in
+// Remembers who is logged in (the login lives in a cookie + the database)
 app.use(session({
     name: 'budgetpath_js.sid',
     store: new PgSession({
@@ -25,140 +25,110 @@ app.use(session({
     cookie: { httpOnly: true, sameSite: 'lax', secure: false }
 }));
 
-// Cleans up an email. Returns '' if it is not a real looking email.
+
+// ---------- HELPERS ----------
+
+// Send an error message back to the app
+function fail(res, status, message) {
+    return res.status(status).json({ error: message });
+}
+
+// Returns the cleaned-up email, or '' if it doesn't look like an email
 function cleanEmail(value) {
-    if (typeof value !== 'string') {
-        return '';
-    }
-
+    if (typeof value !== 'string') return '';
     const email = value.trim().toLowerCase();
-
-    if (email.length > 254) {
-        return '';
-    }
-    if (!email.includes('@') || email.includes(' ')) {
-        return '';
-    }
-    // needs something before the @ and a dot after it
-    const parts = email.split('@');
-    if (parts.length !== 2 || parts[0] === '' || !parts[1].includes('.')) {
-        return '';
-    }
-
-    return email;
+    const looksValid = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    return looksValid ? email : '';
 }
 
-// Checks that a password is a string that is not empty and not too long
+// bcrypt only reads the first 72 bytes, so longer passwords are rejected
 function passwordIsOk(password) {
-    if (typeof password !== 'string') {
-        return false;
-    }
-    if (password.length === 0 || password.length > 100) {
-        return false;
-    }
-    if (bcrypt.truncates(password)) {
-        return false;
-    }
-    return true;
+    return typeof password === 'string' &&
+        password.length > 0 &&
+        password.length <= 100 &&
+        Buffer.byteLength(password) <= 72;
 }
 
-// Logs the user in by saving their id in the session, then sends the answer
-function startSession(req, res, user, statusCode) {
+// Log the user in: start a fresh session and remember their id
+function logIn(req, res, user, status) {
     req.session.regenerate(function (error) {
         if (error) {
             console.error(error);
-            return res.status(500).json({ error: 'Could not start session.' });
+            return fail(res, 500, 'Could not start session.');
         }
-
         req.session.userId = user.id;
-
-        req.session.save(function (error2) {
-            if (error2) {
-                console.error(error2);
-                return res.status(500).json({ error: 'Could not start session.' });
-            }
-            return res.status(statusCode).json({ user: user });
-        });
+        res.status(status).json({ user: user });
     });
 }
 
-// Put this before a route to make sure the user is logged in
+// Log the user out: delete the session and the cookie
+function logOut(req, res) {
+    req.session.destroy(function (error) {
+        if (error) console.error(error);
+        res.clearCookie('budgetpath_js.sid', { path: '/' });
+        res.status(204).end();
+    });
+}
+
+// Put this in front of any route that needs a logged-in user
 function requireLogin(req, res, next) {
     if (!req.session.userId) {
-        return res.status(401).json({ error: 'Not signed in.' });
+        return fail(res, 401, 'Not signed in.');
     }
     next();
 }
 
 
-// Routes
+// ---------- ACCOUNT ----------
 
-// Checks that the server and database are running
 app.get('/api/health', async function (req, res) {
     try {
         await db.query('SELECT 1');
         res.json({ status: 'ok' });
     } catch (error) {
         console.error(error);
-        res.status(503).json({ error: 'Database unavailable' });
+        fail(res, 503, 'Database unavailable');
     }
 });
 
-// Register a new account
 app.post('/api/auth/register', async function (req, res) {
-    const body = req.body || {};
-    const password = body.password;
-    const confirmPassword = body.confirmPassword;
-    const email = cleanEmail(body.email);
+    const { password, confirmPassword } = req.body || {};
+    const email = cleanEmail((req.body || {}).email);
 
-    if (typeof body.email !== 'string' ||
+    if (typeof (req.body || {}).email !== 'string' ||
         typeof password !== 'string' ||
         typeof confirmPassword !== 'string') {
-        return res.status(400).json({ error: 'All fields are required.' });
+        return fail(res, 400, 'All fields are required.');
     }
+    if (email === '') return fail(res, 400, 'Enter a valid email address.');
+    if (!passwordIsOk(password)) return fail(res, 400, 'Invalid password.');
+    if (password !== confirmPassword) return fail(res, 400, 'The passwords do not match.');
 
-    if (email === '') {
-        return res.status(400).json({ error: 'Enter a valid email address.' });
-    }
-
-    if (!passwordIsOk(password)) {
-        return res.status(400).json({ error: 'Invalid password.' });
-    }
-
-    if (password !== confirmPassword) {
-        return res.status(400).json({ error: 'The passwords do not match.' });
-    }
-
-    // The name starts as the part before the @. The user can change it later.
-    const displayName = email.split('@')[0].slice(0, 100);
+    // the part before the @ becomes the starting username
+    const username = email.split('@')[0].slice(0, 100);
 
     try {
-        const passwordHash = await bcrypt.hash(password, 12);
-
+        const hash = await bcrypt.hash(password, 12);
         const result = await db.query(
-            'INSERT INTO auth_users (email, username, password_hash) VALUES ($1, $2, $3) RETURNING id, username, email',
-            [email, displayName, passwordHash]
+            `INSERT INTO auth_users (email, username, password_hash)
+             VALUES ($1, $2, $3)
+             RETURNING id, username, email`,
+            [email, username, hash]
         );
-
-        startSession(req, res, result.rows[0], 201);
+        logIn(req, res, result.rows[0], 201);
     } catch (error) {
-        // 23505 means the email already exists in the database
-        if (error.code === '23505') {
-            return res.status(409).json({ error: 'That email is already registered.' });
-        }
+        if (error.code === '23505') return fail(res, 409, 'That email is already registered.');
         console.error(error);
-        return res.status(500).json({ error: 'Registration failed.' });
+        fail(res, 500, 'Registration failed.');
     }
 });
 
-// Log in
 app.post('/api/auth/login', async function (req, res) {
-    const body = req.body || {};
-    const password = body.password;
-    const email = cleanEmail(body.email);
+    const { password } = req.body || {};
+    const email = cleanEmail((req.body || {}).email);
 
     if (email === '' || !passwordIsOk(password)) {
-        return res.status(401).json({ error: 'Invalid email or password.' });
+        return fail(res, 401, 'Invalid email or password.');
     }
 
     try {
@@ -168,159 +138,118 @@ app.post('/api/auth/login', async function (req, res) {
         );
         const user = result.rows[0];
 
-        // Same message for "no such email" and "wrong password" on purpose
-        if (!user) {
-            return res.status(401).json({ error: 'Invalid email or password.' });
+        // same message for "no such user" and "wrong password" on purpose
+        if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+            return fail(res, 401, 'Invalid email or password.');
         }
 
-        const passwordMatches = await bcrypt.compare(password, user.password_hash);
-        if (!passwordMatches) {
-            return res.status(401).json({ error: 'Invalid email or password.' });
-        }
-
-        // Only send back what the app needs (never the password hash)
-        const safeUser = { id: user.id, username: user.username, email: user.email };
-        startSession(req, res, safeUser, 200);
+        logIn(req, res, { id: user.id, username: user.username, email: user.email }, 200);
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ error: 'Login failed.' });
+        fail(res, 500, 'Login failed.');
     }
 });
 
-//
+// The app calls this on startup to see if the user is still logged in
 app.get('/api/auth/me', requireLogin, async function (req, res) {
     try {
         const result = await db.query(
             'SELECT id, username, email FROM auth_users WHERE id = $1',
             [req.session.userId]
         );
-
-        if (result.rows.length === 0) {
-            return res.status(401).json({ error: 'Not signed in.' });
-        }
-
-        return res.json({ user: result.rows[0] });
+        if (result.rows.length === 0) return fail(res, 401, 'Not signed in.');
+        res.json({ user: result.rows[0] });
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ error: 'Could not check session.' });
+        fail(res, 500, 'Could not check session.');
     }
 });
 
-// Change the display name
 app.put('/api/auth/username', requireLogin, async function (req, res) {
-    const body = req.body || {};
-    let name = '';
-    if (typeof body.username === 'string') {
-        name = body.username.trim();
-    }
-
-    if (name === '' || name.length > 100) {
-        return res.status(400).json({ error: 'Invalid name.' });
-    }
+    const name = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+    if (name === '' || name.length > 100) return fail(res, 400, 'Invalid name.');
 
     try {
         const result = await db.query(
-            'UPDATE auth_users SET username = $1 WHERE id = $2 RETURNING id, username, email',
+            `UPDATE auth_users SET username = $1 WHERE id = $2
+             RETURNING id, username, email`,
             [name, req.session.userId]
         );
-
-        if (result.rows.length === 0) {
-            return res.status(401).json({ error: 'Not signed in.' });
-        }
-
-        return res.json({ user: result.rows[0] });
+        if (result.rows.length === 0) return fail(res, 401, 'Not signed in.');
+        res.json({ user: result.rows[0] });
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ error: 'Could not change name.' });
+        fail(res, 500, 'Could not change name.');
     }
 });
 
-// Change the login email
 app.put('/api/auth/email', requireLogin, async function (req, res) {
-    const body = req.body || {};
-    const password = body.password;
-    const email = cleanEmail(body.email);
+    const { password } = req.body || {};
+    const email = cleanEmail((req.body || {}).email);
 
-    if (email === '') {
-        return res.status(400).json({ error: 'Enter a valid email address.' });
-    }
-
-    if (!passwordIsOk(password)) {
-        return res.status(403).json({ error: 'Incorrect password.' });
-    }
+    if (email === '') return fail(res, 400, 'Enter a valid email address.');
+    if (!passwordIsOk(password)) return fail(res, 403, 'Incorrect password.');
 
     try {
+        // make sure the password they typed is really theirs
         const current = await db.query(
             'SELECT password_hash FROM auth_users WHERE id = $1',
             [req.session.userId]
         );
-
-        if (current.rows.length === 0) {
-            return res.status(401).json({ error: 'Not signed in.' });
-        }
-
-        const passwordMatches = await bcrypt.compare(password, current.rows[0].password_hash);
-        if (!passwordMatches) {
-            return res.status(403).json({ error: 'Incorrect password.' });
+        if (current.rows.length === 0) return fail(res, 401, 'Not signed in.');
+        if (!(await bcrypt.compare(password, current.rows[0].password_hash))) {
+            return fail(res, 403, 'Incorrect password.');
         }
 
         const result = await db.query(
-            'UPDATE auth_users SET email = $1 WHERE id = $2 RETURNING id, username, email',
+            `UPDATE auth_users SET email = $1 WHERE id = $2
+             RETURNING id, username, email`,
             [email, req.session.userId]
         );
-
-        return res.json({ user: result.rows[0] });
+        res.json({ user: result.rows[0] });
     } catch (error) {
-        if (error.code === '23505') {
-            return res.status(409).json({ error: 'That email is already registered.' });
-        }
+        if (error.code === '23505') return fail(res, 409, 'That email is already registered.');
         console.error(error);
-        return res.status(500).json({ error: 'Could not change email.' });
+        fail(res, 500, 'Could not change email.');
     }
 });
 
-// Delete the account
 app.delete('/api/auth/account', requireLogin, async function (req, res) {
     try {
         await db.query('DELETE FROM auth_users WHERE id = $1', [req.session.userId]);
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ error: 'Could not delete account.' });
+        return fail(res, 500, 'Could not delete account.');
     }
-
-    req.session.destroy(function (error) {
-        if (error) {
-            console.error(error);
-        }
-        res.clearCookie('budgetpath_js.sid', { path: '/' });
-        return res.status(204).end();
-    });
+    logOut(req, res);
 });
 
-// Settings Management
+app.post('/api/auth/logout', logOut);
+
+
+// ---------- SETTINGS ----------
 
 const APPEARANCE_OPTIONS = ['System', 'Light', 'Dark'];
 const CURRENCY_OPTIONS = ['USD ($)', 'EUR (€)', 'GBP (£)', 'MXN ($)'];
 const LENGTH_OPTIONS = ['Weekly', 'Biweekly', 'Monthly'];
 
-// Turns a database row into the JSON the app expects
 function settingsFromRow(row) {
     return {
-        appearance: row.appearance,
+        appearance: row.theme,
         currency: row.currency,
         budgetLength: row.budget_length,
-        budgetTotal: Number(row.budget_total)
+        budgetTotal: Number(row.default_budget)
     };
 }
 
-// Get the logged-in user's settings
 app.get('/api/settings', requireLogin, async function (req, res) {
     try {
         const result = await db.query(
-            'SELECT appearance, currency, budget_length, budget_total FROM user_settings WHERE user_id = $1',
+            'SELECT theme, currency, default_budget, budget_length FROM user_settings WHERE user_id = $1 LIMIT 1',
             [req.session.userId]
         );
 
+        // brand-new user with nothing saved yet: send the defaults
         if (result.rows.length === 0) {
             return res.json({
                 settings: {
@@ -331,62 +260,113 @@ app.get('/api/settings', requireLogin, async function (req, res) {
                 }
             });
         }
-
-        return res.json({ settings: settingsFromRow(result.rows[0]) });
+        res.json({ settings: settingsFromRow(result.rows[0]) });
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ error: 'Could not load settings.' });
+        fail(res, 500, 'Could not load settings.');
     }
 });
 
-// Save the logged-in user's settings
 app.put('/api/settings', requireLogin, async function (req, res) {
-    const body = req.body || {};
-    const total = Number(body.budgetTotal);
+    const { appearance, currency, budgetLength } = req.body || {};
+    const total = Number((req.body || {}).budgetTotal);
 
-    if (!APPEARANCE_OPTIONS.includes(body.appearance) ||
-        !CURRENCY_OPTIONS.includes(body.currency) ||
-        !LENGTH_OPTIONS.includes(body.budgetLength) ||
+    if (!APPEARANCE_OPTIONS.includes(appearance) ||
+        !CURRENCY_OPTIONS.includes(currency) ||
+        !LENGTH_OPTIONS.includes(budgetLength) ||
         !Number.isFinite(total) || total < 0 || total > 1000000000) {
-        return res.status(400).json({ error: 'Invalid settings.' });
+        return fail(res, 400, 'Invalid settings.');
     }
 
     try {
-        // INSERT the row if it's new, otherwise UPDATE the existing one
-        const result = await db.query(
-            `INSERT INTO user_settings (user_id, appearance, currency, budget_length, budget_total)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (user_id) DO UPDATE SET
-                 appearance = EXCLUDED.appearance,
-                 currency = EXCLUDED.currency,
-                 budget_length = EXCLUDED.budget_length,
-                 budget_total = EXCLUDED.budget_total
-             RETURNING appearance, currency, budget_length, budget_total`,
-            [req.session.userId, body.appearance, body.currency, body.budgetLength, total]
+        // try to update the saved row
+        let result = await db.query(
+            `UPDATE user_settings
+             SET theme = $1, currency = $2, default_budget = $3, budget_length = $4,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE user_id = $5
+             RETURNING theme, currency, default_budget, budget_length`,
+            [appearance, currency, total, budgetLength, req.session.userId]
         );
 
-        return res.json({ settings: settingsFromRow(result.rows[0]) });
+        // if there wasn't one yet, create it
+        if (result.rows.length === 0) {
+            result = await db.query(
+                `INSERT INTO user_settings (user_id, theme, currency, default_budget, budget_length)
+                 VALUES ($1, $2, $3, $4, $5)
+                 RETURNING theme, currency, default_budget, budget_length`,
+                [req.session.userId, appearance, currency, total, budgetLength]
+            );
+        }
+        res.json({ settings: settingsFromRow(result.rows[0]) });
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ error: 'Could not save settings.' });
+        fail(res, 500, 'Could not save settings.');
     }
 });
 
-// Log out
-app.post('/api/auth/logout', function (req, res) {
-    req.session.destroy(function (error) {
-        if (error) {
-            console.error(error);
-            return res.status(500).json({ error: 'Logout failed.' });
-        }
 
-        res.clearCookie('budgetpath_js.sid', { path: '/' });
-        return res.status(204).end();
-    });
+// ---------- TRANSACTIONS ----------
+const TRANSACTION_COLUMNS = `
+    id,
+    amount::float8 AS amount,
+    INITCAP(transaction_type) AS "transactionType",
+    category,
+    description,
+    TO_CHAR(COALESCE(transaction_date, CURRENT_TIMESTAMP), 'Mon DD, YYYY') AS date
+`;
+
+app.get('/api/transactions', requireLogin, async function (req, res) {
+    try {
+        const result = await db.query(
+            `SELECT ${TRANSACTION_COLUMNS}
+             FROM transactions
+             WHERE user_id = $1
+             ORDER BY transaction_date DESC NULLS LAST, id DESC`,
+            [req.session.userId]
+        );
+        res.json({ transactions: result.rows });
+    } catch (error) {
+        console.error(error);
+        fail(res, 500, 'Could not load transactions.');
+    }
 });
 
-// Start the server (127.0.0.1 means only this computer can reach it directly;
-// the Android emulator reaches it through 10.0.2.2)
+app.post('/api/transactions', requireLogin, async function (req, res) {
+    const { category, description } = req.body || {};
+    const amount = Number((req.body || {}).amount);
+    const type = String((req.body || {}).transactionType || '').toLowerCase();
+
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+        return fail(res, 400, 'Enter a valid amount.');
+    }
+    if (type !== 'expense' && type !== 'income') {
+        return fail(res, 400, 'Invalid transaction type.');
+    }
+    if (typeof description !== 'string' || description.trim() === '' || description.length > 500) {
+        return fail(res, 400, 'Enter a transaction name.');
+    }
+    if (category != null && (typeof category !== 'string' || category.length > 100)) {
+        return fail(res, 400, 'Invalid category.');
+    }
+
+    try {
+        const result = await db.query(
+            `INSERT INTO transactions (user_id, amount, transaction_type, category, description)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING ${TRANSACTION_COLUMNS}`,
+            [req.session.userId, amount, type, category || null, description.trim()]
+        );
+        res.status(201).json({ transaction: result.rows[0] });
+    } catch (error) {
+        console.error(error);
+        fail(res, 500, 'Could not save transaction.');
+    }
+});
+
+
+// ---------- START ----------
+
 app.listen(3002, '127.0.0.1', function () {
     console.log('API running at http://127.0.0.1:3002');
 });

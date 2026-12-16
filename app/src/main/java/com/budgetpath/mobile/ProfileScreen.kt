@@ -52,7 +52,6 @@ fun ProfileHome(
     onBack: () -> Unit = {},
     onProfile: () -> Unit = {},
     onSecurity: () -> Unit = {},
-    onPersonalData: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
     Column(
@@ -106,8 +105,7 @@ fun ProfileHome(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ProfileMenuCard(Icons.Outlined.Person, "Profile", onProfile)
             ProfileMenuCard(Icons.Outlined.Lock, "Security", onSecurity)
-            ProfileMenuCard(Icons.Outlined.Folder, "Personal Data", onPersonalData)
-        }
+            }
 
 
         Spacer(modifier = Modifier.weight(1f))

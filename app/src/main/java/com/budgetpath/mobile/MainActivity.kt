@@ -3,7 +3,6 @@ package com.budgetpath.mobile
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.content.res.Configuration
 import android.os.Bundle
 import android.text.InputType
 import android.util.Patterns
@@ -15,9 +14,13 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import com.example.budgetpath.R
 import com.budgetpath.mobile.ui.theme.BudgetPathTheme
@@ -51,6 +54,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // load the saved settings before any screen uses them
+        AppSettings.init(this)
+
         setContentView(R.layout.activity_main)
         api = AuthApi()
         screenTitle = findViewById(R.id.screenTitle)
@@ -75,26 +82,36 @@ class MainActivity : ComponentActivity() {
 
         // the dashboard sits on top of the login screen and is only shown when signed in
         dashboardView = ComposeView(this)
-
-        // match the phone's light/dark setting behind the dashboard
-        val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
-            dashboardView.setBackgroundColor(0xFF121212.toInt())
-        } else {
-            dashboardView.setBackgroundColor(0xFFFAFAFA.toInt())
-        }
         dashboardView.visibility = View.GONE
         dashboardView.setContent {
-            //pass the username and callbacks into Navigation
-            BudgetPathTheme {
-                Navigation(
-                    username = currentUsername,
-                    email = currentEmail,
-                    onUsernameChange = { newName -> changeUsername(newName) },
-                    onEmailChange = { newEmail, password -> changeEmail(newEmail, password) },
-                    onDeleteAccount = { deleteAccount() },
-                    onLogout = { logout() }
-                )
+            // Appearance setting: Light, Dark, or follow the phone
+            val darkTheme = when (AppSettings.appearance) {
+                "Light" -> false
+                "Dark" -> true
+                else -> isSystemInDarkTheme()
+            }
+
+            BudgetPathTheme(darkTheme = darkTheme) {
+                // Surface paints the background (replaces the old setBackgroundColor code)
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    //pass the username and callbacks into Navigation
+                    Navigation(
+                        username = currentUsername,
+                        email = currentEmail,
+                        onUsernameChange = { newName ->
+                            changeUsername(newName)
+                        },
+                        onEmailChange = { newEmail, password ->
+                            changeEmail(newEmail, password)
+                        },
+                        onDeleteAccount = {
+                            deleteAccount()
+                        },
+                        onLogout = {
+                            logout()
+                        }
+                    )
+                }
             }
         }
         addContentView(
@@ -244,6 +261,7 @@ class MainActivity : ComponentActivity() {
 
     // signed in: hide the login screen and show the dashboard
     private fun showAccount(name: String, email: String) {
+        AppSettings.loadFromServer()   // load this user's saved settings once
         currentUsername = name               //Hands name to screens
         currentEmail = email
         screenTitle.text = "Account"
