@@ -232,7 +232,7 @@ fun Navigation(
                         onSettings = openSettings,
                         onProfile = openProfile
                     ) {
-                        PlaceholderScreen("Transactions")
+                        TransactionLogPage(transactions = transactions)
                     }
                 }
 

@@ -77,19 +77,17 @@ object AppSettings {
     private val periodEndDate: Calendar
         get() {
             val date = Calendar.getInstance()
-            date.timeInMillis = periodStart
-
-            when (budgetLength) {
-                "Weekly" -> date.add(Calendar.DAY_OF_YEAR, 6)
-                "Biweekly" -> date.add(Calendar.DAY_OF_YEAR, 13)
-                else -> {
-                    date.add(Calendar.MONTH, 1)
-                    date.add(Calendar.DAY_OF_YEAR, -1)
-                }
-            }
-
+            date.timeInMillis = currentBudgetPeriodRange.endExclusiveMillis
+            date.add(Calendar.DAY_OF_YEAR, -1)
             return date
         }
+
+    val currentBudgetPeriodRange: BudgetPeriodRange
+        get() = currentBudgetPeriodRange(
+            anchorMillis = periodStart,
+            budgetLength = budgetLength,
+            nowMillis = System.currentTimeMillis()
+        )
 
     // Number of days remaining (today counts as a day)
     val daysLeft: Int
