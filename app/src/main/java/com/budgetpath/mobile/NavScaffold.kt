@@ -242,7 +242,7 @@ fun Navigation(
                         onSettings = openSettings,
                         onProfile = openProfile
                     ) {
-                        PlaceholderScreen("Accounts")
+                        AccountsPage(userKey = email.ifBlank { username })
                     }
                 }
 
